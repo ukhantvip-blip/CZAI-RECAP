@@ -16,11 +16,12 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y apktool apksigner zipalign python3-pil
+          sudo apt-get install -y apksigner zipalign python3-pil curl
+          curl -L --fail -o /tmp/apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar
       - name: Decode and apply CZAI modifications
         run: |
           set -euo pipefail
-          apktool d -f base.apk -o decoded
+          java -jar /tmp/apktool.jar d -f base.apk -o decoded
           python3 - <<'PY'
           from pathlib import Path
           import re
@@ -67,7 +68,7 @@ jobs:
           print("Applied label, banner suppression, palette, and launcher icon.")
           PY
       - name: Build unsigned APK
-        run: apktool b decoded -o CZAI-unsigned.apk
+        run: java -jar /tmp/apktool.jar b decoded -o CZAI-unsigned.apk
       - name: Align and sign APK (alias CZAI)
         run: |
           set -euo pipefail
