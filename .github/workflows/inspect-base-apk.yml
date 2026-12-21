@@ -1,0 +1,35 @@
+name: Inspect base APK
+on:
+  push:
+    paths:
+      - 'base.apk'
+      - '.github/workflows/inspect-base-apk.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  decode:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install APK inspection tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apktool apksigner
+      - name: Decode APK and inspect resources
+        run: |
+          apktool d -f base.apk -o decoded
+          echo '=== APK manifest ==='
+          sed -n '1,240p' decoded/AndroidManifest.xml
+          echo '=== Resource/layout inventory ==='
+          find decoded/res -maxdepth 2 -type f | sort | head -n 500
+          echo '=== Announcement and theme references ==='
+          grep -RniE 'announcement|announcements|support|#([0-9a-fA-F]{6})|colorPrimary|colorAccent' decoded/res decoded/AndroidManifest.xml | head -n 500 || true
+          echo '=== Signature verification (informational) ==='
+          apksigner verify --verbose --print-certs base.apk || true
+      - name: Upload decoded APK for analysis
+        uses: actions/upload-artifact@v4
+        with:
+          name: czai-base-apk-decoded
+          path: decoded/
+          retention-days: 3
