@@ -30,6 +30,9 @@ jobs:
           manifest = root / "AndroidManifest.xml"
           s = manifest.read_text()
           s = s.replace('android:label="Better Ai"', 'android:label="CZAI"')
+          # Explicitly enable Android hardware-accelerated UI rendering.
+          if 'android:hardwareAccelerated=' not in s:
+              s = s.replace('<application ', '<application android:hardwareAccelerated="true" ', 1)
           manifest.write_text(s)
           # Suppress the Home-screen announcement carousel by supplying an empty list.
           smali = root / "smali_classes2/com/recapai/app/ui/screens/HomeScreenKt.smali"
@@ -69,7 +72,7 @@ jobs:
               out = root / "res/drawable" / name
               out.parent.mkdir(parents=True, exist_ok=True)
               logo.save(out, optimize=True)
-          print("Applied label, banner suppression, palette, launcher icon, and in-app logo.")
+          print("Applied label, banner suppression, palette, launcher icon, in-app logo, and hardware-accelerated UI rendering.")
           PY
       - name: Build unsigned APK
         run: java -jar /tmp/apktool.jar b decoded -o CZAI-unsigned.apk
