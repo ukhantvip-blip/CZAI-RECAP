@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <color name="notif_card_bg">#131316</color>
-    <color name="notif_card_border">#24242a</color>
-    <color name="notif_subtitle">#a3a3b0</color>
-    <color name="notif_title">#f2eeec</color>
-    <color name="notif_track">#1b1b20</color>
-</resources>
