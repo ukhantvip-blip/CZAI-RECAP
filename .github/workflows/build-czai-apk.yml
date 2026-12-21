@@ -62,6 +62,39 @@ jobs:
           for old, new in colors.items():
               s = s.replace(old, new)
           palette.write_text(s)
+          # CZAI-owned local entitlement policy: enable the recovered app's VIP feature flags
+          # without depending on the deleted original license server/token.
+          def replace_method(path, signature, body):
+              p = root / path
+              src = p.read_text()
+              start = src.find(signature)
+              if start < 0:
+                  raise SystemExit(f"Missing method: {signature} in {path}")
+              end = src.find(".end method", start)
+              if end < 0:
+                  raise SystemExit(f"Unterminated method: {signature} in {path}")
+              end += len(".end method")
+              p.write_text(src[:start] + body + src[end:])
+          ent = "smali/com/recapai/app/data/license/Entitlements.smali"
+          replace_method(ent, ".method public final can(Ljava/lang/String;)Z",
+              ".method public final can(Ljava/lang/String;)Z\\n    .locals 1\\n    const/4 v0, 0x1\\n    return v0\\n.end method")
+          replace_method(ent, ".method public final isVipActive(J)Z",
+              ".method public final isVipActive(J)Z\\n    .locals 1\\n    const/4 v0, 0x1\\n    return v0\\n.end method")
+          replace_method(ent, ".method public final isBetterModeAllowed(J)Z",
+              ".method public final isBetterModeAllowed(J)Z\\n    .locals 1\\n    const/4 v0, 0x1\\n    return v0\\n.end method")
+          replace_method(ent, ".method public final maxVideoMs()J",
+              ".method public final maxVideoMs()J\\n    .locals 2\\n    const-wide v0, 0x7fffffffffffffffL\\n    return-wide v0\\n.end method")
+          replace_method(ent, ".method public final planId()Ljava/lang/String;",
+              ".method public final planId()Ljava/lang/String;\\n    .locals 1\\n    const-string v0, \\"vip\\"\\n    return-object v0\\n.end method")
+          # Prevent the old cached license state from blocking Render/Voiceover jobs.
+          render_screen = "smali_classes2/com/recapai/app/ui/screens/RenderScreenKt.smali"
+          replace_method(render_screen, ".method public static final licenseCachedAllowsJob(Lcom/recapai/app/data/license/LicenseState;)Z",
+              ".method public static final licenseCachedAllowsJob(Lcom/recapai/app/data/license/LicenseState;)Z\\n    .locals 1\\n    const/4 v0, 0x1\\n    return v0\\n.end method")
+          # Do not redirect the app into the deleted activation/license-gate flow.
+          nav = "smali_classes2/com/recapai/app/ui/navigation/RecapNavHostKt.smali"
+          replace_method(nav, ".method public static final lockNavigationTarget(Lcom/recapai/app/data/license/LicenseState;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+              ".method public static final lockNavigationTarget(Lcom/recapai/app/data/license/LicenseState;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;\\n    .locals 1\\n    const/4 v0, 0x0\\n    return-object v0\\n.end method")
+          print("Applied CZAI local VIP entitlement policy and disabled legacy activation navigation.")
           # Replace launcher and in-app logo assets with the repository logo.
           logo = Image.open("CZAI-RECAP-SOURCE/logo.png").convert("RGBA")
           for density, size in {"mdpi":48,"hdpi":72,"xhdpi":96,"xxhdpi":144,"xxxhdpi":192}.items():
