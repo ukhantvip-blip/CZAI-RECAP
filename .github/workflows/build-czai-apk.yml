@@ -74,6 +74,39 @@ jobs:
               logo.save(out, optimize=True)
           print("Applied label, banner suppression, palette, launcher icon, in-app logo, and hardware-accelerated UI rendering.")
           PY
+      - name: Audit license and activation flow
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, zipfile
+          root = Path("decoded")
+          terms = re.compile(r"license|licence|activation|activate|invalid.?key|license.?key|premium|vip|subscription|entitlement", re.I)
+          hits = []
+          candidates = []
+          for p in root.rglob("*.smali"):
+              try: lines = p.read_text(errors="ignore").splitlines()
+              except Exception: continue
+              matching = [(i+1, line.strip()) for i,line in enumerate(lines) if terms.search(line)]
+              if matching:
+                  hits.append((p, matching))
+                  if len(matching) >= 1: candidates.append(p)
+          with open("license-audit.txt", "w") as out:
+              for p, matches in hits:
+                  out.write(f"\\n### {p}\\n")
+                  for n,line in matches[:120]: out.write(f"{n}: {line}\\n")
+          with zipfile.ZipFile("license-smali-candidates.zip", "w", zipfile.ZIP_DEFLATED) as z:
+              for p in candidates: z.write(p, p.relative_to(root))
+          print(f"Found {len(candidates)} smali files containing license/activation-related symbols")
+          PY
+      - name: Upload license audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: CZAI-LICENSE-AUDIT
+          path: |
+            license-audit.txt
+            license-smali-candidates.zip
+          retention-days: 7
       - name: Build unsigned APK
         run: java -jar /tmp/apktool.jar b decoded -o CZAI-unsigned.apk
       - name: Align and sign APK (alias CZAI)
