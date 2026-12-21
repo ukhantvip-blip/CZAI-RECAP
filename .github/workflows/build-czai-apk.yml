@@ -59,13 +59,17 @@ jobs:
           for old, new in colors.items():
               s = s.replace(old, new)
           palette.write_text(s)
-          # Use the repository logo for all legacy launcher density assets.
+          # Replace launcher and in-app logo assets with the repository logo.
           logo = Image.open("CZAI-RECAP-SOURCE/logo.png").convert("RGBA")
           for density, size in {"mdpi":48,"hdpi":72,"xhdpi":96,"xxhdpi":144,"xxxhdpi":192}.items():
               out = root / f"res/mipmap-{density}/ic_launcher.png"
               out.parent.mkdir(parents=True, exist_ok=True)
               logo.resize((size,size), Image.Resampling.LANCZOS).save(out, optimize=True)
-          print("Applied label, banner suppression, palette, and launcher icon.")
+          for name in ("logo_better_ai.png", "logo_better_ai_splash.png"):
+              out = root / "res/drawable" / name
+              out.parent.mkdir(parents=True, exist_ok=True)
+              logo.save(out, optimize=True)
+          print("Applied label, banner suppression, palette, launcher icon, and in-app logo.")
           PY
       - name: Build unsigned APK
         run: java -jar /tmp/apktool.jar b decoded -o CZAI-unsigned.apk
