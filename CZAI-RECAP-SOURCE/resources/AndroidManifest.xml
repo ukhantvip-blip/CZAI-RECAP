@@ -25,7 +25,7 @@
     <uses-permission android:name="com.recapai.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"/>
     <application
         android:theme="@style/Theme.RecapAI"
-        android:label="Better Ai"
+        android:label="CZAI Recap"
         android:icon="@mipmap/ic_launcher"
         android:name="com.recapai.app.RecapApplication"
         android:allowBackup="false"
