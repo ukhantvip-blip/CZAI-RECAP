@@ -1,0 +1,83 @@
+name: Build CZAI mod APK
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'base.apk'
+      - 'CZAI-RECAP-SOURCE/logo.png'
+      - '.github/workflows/build-czai-apk.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apktool apksigner zipalign python3-pil
+      - name: Decode and apply CZAI modifications
+        run: |
+          set -euo pipefail
+          apktool d -f base.apk -o decoded
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          from PIL import Image
+          root = Path("decoded")
+          manifest = root / "AndroidManifest.xml"
+          s = manifest.read_text()
+          s = s.replace('android:label="Better Ai"', 'android:label="CZAI"')
+          manifest.write_text(s)
+          # Suppress the Home-screen announcement carousel by supplying an empty list.
+          smali = root / "smali_classes2/com/recapai/app/ui/screens/HomeScreenKt.smali"
+          s = smali.read_text()
+          marker = ".method public static final AnnouncementBannerPager(Ljava/util/List;FFFLa/Zt;La/GH;La/GO;La/ih;II)V"
+          if s.count(marker) != 1:
+              raise SystemExit("AnnouncementBannerPager method not found uniquely")
+          start = s.index(marker)
+          pos = s.index("    move-object/from16 v1, p0", start)
+          inject = "    invoke-static {}, Ljava/util/Collections;->emptyList()Ljava/util/List;\n    move-result-object p0\n"
+          s = s[:pos] + inject + s[pos:]
+          smali.write_text(s)
+          # Replace the red/orange accent palette with a coordinated navy/blue palette.
+          palette = root / "smali_classes2/com/recapai/app/ui/theme/Part1PaletteKt.smali"
+          s = palette.read_text()
+          colors = {
+            "0xffe8192c":"0xff2457d6",
+            "0xffff7a2a":"0xff3b82f6",
+            "0xffff9a3c":"0xff60a5fa",
+            "0xffff6a3d":"0xff2563eb",
+            "0xffff8a66":"0xff93c5fd",
+            "0xffd8453b":"0xff1d4ed8",
+            "0xfff5121f":"0xff1e40af",
+            "0xffff6a00":"0xff3b82f6",
+            "0xffffaa00":"0xff60a5fa",
+          }
+          for old, new in colors.items():
+              s = s.replace(old, new)
+          palette.write_text(s)
+          # Use the repository logo for all legacy launcher density assets.
+          logo = Image.open("CZAI-RECAP-SOURCE/logo.png").convert("RGBA")
+          for density, size in {"mdpi":48,"hdpi":72,"xhdpi":96,"xxhdpi":144,"xxxhdpi":192}.items():
+              out = root / f"res/mipmap-{density}/ic_launcher.png"
+              out.parent.mkdir(parents=True, exist_ok=True)
+              logo.resize((size,size), Image.Resampling.LANCZOS).save(out, optimize=True)
+          print("Applied label, banner suppression, palette, and launcher icon.")
+          PY
+      - name: Build unsigned APK
+        run: apktool b decoded -o CZAI-unsigned.apk
+      - name: Align and sign APK (alias CZAI)
+        run: |
+          set -euo pipefail
+          keytool -genkeypair -v -keystore czai-build.keystore -storepass changeit -keypass changeit -alias CZAI -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=CZAI, OU=CZAI, O=CZAI, L=Yangon, ST=Yangon, C=MM"
+          zipalign -f 4 CZAI-unsigned.apk CZAI-aligned.apk
+          apksigner sign --ks czai-build.keystore --ks-key-alias CZAI --ks-pass pass:changeit --key-pass pass:changeit --out CZAI-RECAP.apk CZAI-aligned.apk
+          apksigner verify --verbose CZAI-RECAP.apk
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CZAI-RECAP-APK
+          path: CZAI-RECAP.apk
+          retention-days: 30
