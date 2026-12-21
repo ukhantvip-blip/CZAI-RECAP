@@ -1,0 +1,65 @@
+name: Extract CZAI-RECAP ZIP
+
+on:
+  push:
+    paths:
+      - "CZAI-RECAP.zip"
+      - ".github/workflows/extract-czai-recap.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Extract ZIP into dedicated source folder
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import shutil
+
+          archive = Path("CZAI-RECAP.zip")
+          destination = Path("CZAI-RECAP-SOURCE")
+
+          if not archive.is_file():
+              raise SystemExit("CZAI-RECAP.zip not found at repository root")
+
+          if destination.exists():
+              shutil.rmtree(destination)
+          destination.mkdir(parents=True)
+
+          with ZipFile(archive) as zf:
+              bad = zf.testzip()
+              if bad:
+                  raise SystemExit(f"ZIP integrity check failed at: {bad}")
+              for item in zf.infolist():
+                  target = (destination / item.filename).resolve()
+                  if destination.resolve() not in target.parents and target != destination.resolve():
+                      raise SystemExit(f"Unsafe ZIP path: {item.filename}")
+              zf.extractall(destination)
+
+          files = [p for p in destination.rglob("*") if p.is_file()]
+          if not files:
+              raise SystemExit("ZIP extraction produced no files")
+          print(f"Extracted {len(files)} files into {destination}")
+          PY
+
+      - name: Commit extracted source folder
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CZAI-RECAP-SOURCE
+          if git diff --cached --quiet; then
+            echo "No extracted source changes to commit."
+          else
+            git commit -m "Extract CZAI-RECAP ZIP into source folder"
+            git push origin HEAD:main
+          fi
