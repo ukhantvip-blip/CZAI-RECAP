@@ -110,6 +110,22 @@ jobs:
               out = root / "res/drawable" / name
               out.parent.mkdir(parents=True, exist_ok=True)
               logo.save(out, optimize=True)
+          # The first navigation decision routes Locked(NO_LICENSE) directly to activation.
+          # Keep the app usable without the deleted license server by suppressing those two lock routes.
+          nav_file = root / nav
+          nav_src = nav_file.read_text()
+          start = nav_src.find('    sget-object v13, Lcom/recapai/app/data/license/LockReason;->NO_LICENSE:Lcom/recapai/app/data/license/LockReason;')
+          end = nav_src.find('    :goto_13', start)
+          if start < 0 or end < 0:
+              raise SystemExit("Could not locate direct NO_LICENSE navigation branch")
+          branch = nav_src[start:end]
+          if branch.count('    const-string v10, "activation"') != 1 or branch.count('    const-string v10, "licenseGate"') != 1:
+              raise SystemExit("Unexpected direct activation/licenseGate branch; refusing unsafe patch")
+          branch = branch.replace('    const-string v10, "activation"', '    const/4 v10, 0x0')
+          branch = branch.replace('    const-string v10, "licenseGate"', '    const/4 v10, 0x0')
+          nav_src = nav_src[:start] + branch + nav_src[end:]
+          nav_file.write_text(nav_src)
+          print("Suppressed direct activation and licenseGate navigation for CZAI local entitlement mode.")
           print("Applied label, banner suppression, palette, launcher icon, in-app logo, and hardware-accelerated UI rendering.")
           PY
       - name: Audit license and activation flow
