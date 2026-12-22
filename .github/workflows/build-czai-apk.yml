@@ -126,6 +126,16 @@ jobs:
           nav_src = nav_src[:start] + branch + nav_src[end:]
           nav_file.write_text(nav_src)
           print("Suppressed direct activation and licenseGate navigation for CZAI local entitlement mode.")
+          # Replace Compose UI brand literals; the manifest label does not control this heading.
+          for p in root.rglob("*.smali"):
+              try:
+                  t = p.read_text()
+              except Exception:
+                  continue
+              changed = t.replace('"Better Ai"', '"CZAI"').replace('"Better Ai logo"', '"CZAI logo"')
+              if changed != t:
+                  p.write_text(changed)
+          print("Replaced remaining Better Ai UI brand literals.")
           print("Applied label, banner suppression, palette, launcher icon, in-app logo, and hardware-accelerated UI rendering.")
           PY
       - name: Audit license and activation flow
