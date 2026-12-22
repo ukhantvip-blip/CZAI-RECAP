@@ -91,6 +91,18 @@ jobs:
               changed = t.replace('"ANNOUNCEMENTS"', '""').replace('"No announcements yet"', '""').replace('"See all"', '""')
               if changed != t:
                   p.write_text(changed)
+          # Remove Support entry text from all decoded Compose resources.
+          support_hits = 0
+          for p in root.rglob("*.smali"):
+              try:
+                  t = p.read_text()
+              except Exception:
+                  continue
+              changed = t.replace('"Support"', '""').replace('"SUPPORT"', '""').replace('"Contact Support"', '""')
+              if changed != t:
+                  support_hits += 1
+                  p.write_text(changed)
+          print(f"Removed Support UI labels from {support_hits} Smali files.")
           print("Removed announcement pager and its section labels.")
           ent = "smali/com/recapai/app/data/license/Entitlements.smali"
           replace_method(ent, ".method public final can(Ljava/lang/String;)Z", [
