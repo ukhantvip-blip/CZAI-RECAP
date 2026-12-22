@@ -75,6 +75,23 @@ jobs:
               end += len(".end method")
               body = "\n".join(lines)
               p.write_text(src[:start] + body + src[end:])
+          # Remove the entire announcements UI, not merely its empty-state content.
+          home = "smali_classes2/com/recapai/app/ui/screens/HomeScreenKt.smali"
+          replace_method(home, ".method public static final AnnouncementBannerPager(Ljava/util/List;FFFLa/Zt;La/GH;La/GO;La/ih;II)V", [
+              ".method public static final AnnouncementBannerPager(Ljava/util/List;FFFLa/Zt;La/GH;La/GO;La/ih;II)V",
+              "    .locals 0",
+              "    return-void",
+              ".end method"])
+          # Remove visible announcement section labels as well.
+          for p in root.rglob("*.smali"):
+              try:
+                  t = p.read_text()
+              except Exception:
+                  continue
+              changed = t.replace('"ANNOUNCEMENTS"', '""').replace('"No announcements yet"', '""').replace('"See all"', '""')
+              if changed != t:
+                  p.write_text(changed)
+          print("Removed announcement pager and its section labels.")
           ent = "smali/com/recapai/app/data/license/Entitlements.smali"
           replace_method(ent, ".method public final can(Ljava/lang/String;)Z", [
               ".method public final can(Ljava/lang/String;)Z", "    .locals 1",
