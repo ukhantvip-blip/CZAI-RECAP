@@ -73,7 +73,7 @@ jobs:
               if end < 0:
                   raise SystemExit(f"Unterminated method: {signature} in {path}")
               end += len(".end method")
-              body = "\\n".join(lines)
+              body = "\n".join(lines)
               p.write_text(src[:start] + body + src[end:])
           ent = "smali/com/recapai/app/data/license/Entitlements.smali"
           replace_method(ent, ".method public final can(Ljava/lang/String;)Z", [
